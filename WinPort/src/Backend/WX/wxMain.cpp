@@ -1991,14 +1991,17 @@ void WinPortPanel::OnMouse( wxMouseEvent &event )
 }
 
 #ifdef __APPLE__
-// far's own panel drag (left button held on a file) continued out of the window:
+// far's own panel drag (left button held on a file) goes on as a native drag:
 // hand the files far published for this press (far/src/macos/FinderIntegration.cpp)
-// to a native drag, so they can be dropped on Finder or any other app.
+// to it, so they can be dropped on Finder or any other app.
 bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 {
-	const wxPoint pt = event.GetPosition();
-	const wxSize sz = GetClientSize();
-	if (pt.x >= 0 && pt.y >= 0 && pt.x < sz.GetWidth() && pt.y < sz.GetHeight()) {
+	// As soon as the pointer leaves the pressed cell, as Finder starts its drags:
+	// waiting for it to leave the window left a full-screen window (nowhere to
+	// leave to) with far's own drag only, which Cmd+Tab or a Space switch ends.
+	// Over the window the native drag goes on as far's (OnMacOwnDragOver/Drop).
+	const COORD cell = MacCellFromPoint(event.GetPosition().x, event.GetPosition().y);
+	if (cell.X == _mac_press_cell.X && cell.Y == _mac_press_cell.Y) {
 		return false;
 	}
 
@@ -2019,8 +2022,9 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 	_mac_dragging_out = true;
 	_mac_own_drop_done = false;
 	_mac_own_drag_cell = COORD{-1, -1};
-	// Out of the window: far's "Copy <file>" hint goes away (far removes it
-	// and redraws the panel when its drag comes back to the press cell)
+	// far's "Copy <file>" hint goes away (far removes it and redraws the panel
+	// when its drag comes back to the press cell); over the window the drop
+	// target brings it back where the pointer is
 	MacSendMouse(_mac_press_cell, true);
 
 	// the drag goes on in the app's event loop; far's drag ends when it does
