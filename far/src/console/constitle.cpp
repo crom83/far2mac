@@ -50,7 +50,11 @@ CriticalSection TitleCS;
 
 static FARString FormatFarTitle(const FARString &CurrentTitle)
 {
+#ifdef __APPLE__
+	static const FARString strVer(FAR2MAC_VERSION);
+#else
 	static const FARString strVer(FAR_BUILD);
+#endif
 	static const FARString strPlatform(FAR_PLATFORM);
 	/*
 		%State    - current window title
@@ -65,6 +69,10 @@ static FARString FormatFarTitle(const FARString &CurrentTitle)
 	apiGetEnvironmentVariable("USER", username);
 
 	FARString Target = Opt.strWindowTitle;
+#ifdef __APPLE__
+	// profiles saved before far2mac had its own version keep far2m's default
+	ReplaceStrings(Target, L"FAR2M %Ver", L"far2mac %Ver");
+#endif
 	ReplaceStrings(Target, L"%Ver", strVer);
 	ReplaceStrings(Target, L"%Platform", strPlatform);
 	ReplaceStrings(Target, L"%Backend", wsBackend.c_str());
