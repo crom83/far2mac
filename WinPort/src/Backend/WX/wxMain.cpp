@@ -129,6 +129,7 @@ static void DetectHostAbilities()
 #ifdef __APPLE__
 void MacInit();
 #include "Mac/dockprogress.h"
+#include "Mac/dragout.h"
 #endif
 
 extern "C" __attribute__ ((visibility("default"))) bool WinPortMainBackend(WinPortMainBackendArg *a)
@@ -1990,14 +1991,17 @@ void WinPortPanel::OnMouse( wxMouseEvent &event )
 }
 
 #ifdef __APPLE__
-// far's own panel drag (left button held on a file) continued out of the window:
+// far's own panel drag (left button held on a file) goes on as a native drag:
 // hand the files far published for this press (far/src/macos/FinderIntegration.cpp)
-// to a native drag, so they can be dropped on Finder or any other app.
+// to it, so they can be dropped on Finder or any other app.
 bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 {
-	const wxPoint pt = event.GetPosition();
-	const wxSize sz = GetClientSize();
-	if (pt.x >= 0 && pt.y >= 0 && pt.x < sz.GetWidth() && pt.y < sz.GetHeight()) {
+	// As soon as the pointer leaves the pressed cell, as Finder starts its drags:
+	// waiting for it to leave the window left a full-screen window (nowhere to
+	// leave to) with far's own drag only, which Cmd+Tab or a Space switch ends.
+	// Over the window the native drag goes on as far's (OnMacOwnDragOver/Drop).
+	const COORD cell = MacCellFromPoint(event.GetPosition().x, event.GetPosition().y);
+	if (cell.X == _mac_press_cell.X && cell.Y == _mac_press_cell.Y) {
 		return false;
 	}
 
@@ -2008,10 +2012,9 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 		return false; // not a press on a file, or far hasn't handled the press yet
 	}
 
-	wxFileDataObject data;
-	size_t count = 0;
-	for (const char *p = list; *p; p+= strlen(p) + 1, ++count) {
-		data.AddFile(wxString::FromUTF8(p));
+	std::vector<std::string> files;
+	for (const char *p = list; *p; p+= strlen(p) + 1) {
+		files.emplace_back(p);
 	}
 	free(list);
 
@@ -2019,24 +2022,44 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 	_mac_dragging_out = true;
 	_mac_own_drop_done = false;
 	_mac_own_drag_cell = COORD{-1, -1};
-	// Out of the window: far's "Copy <file>" hint goes away (far removes it
-	// and redraws the panel when its drag comes back to the press cell)
+	// far's "Copy <file>" hint goes away (far removes it and redraws the panel
+	// when its drag comes back to the press cell); over the window the drop
+	// target brings it back where the pointer is
 	MacSendMouse(_mac_press_cell, true);
 
-	wxDropSource source(data, this);
-	const wxDragResult result = source.DoDragDrop(wxDrag_AllowMove);
+	// the drag goes on in the app's event loop; far's drag ends when it does
+	wxWeakRef<WinPortPanel> self(this);
+	const size_t count = files.size();
+	wxMouseEvent up(event);
+	up.SetEventType(wxEVT_LEFT_UP);
+	const bool started = MacDragFilesOut(this, files, [self, count, up](unsigned long operation) mutable {
+		if (self) {
+			self->OnMacDragOutEnded(up, count, operation);
+		}
+	});
+	if (!started) {
+		wxMouseEvent no_drag(up);
+		OnMacDragOutEnded(no_drag, count, 0);
+	}
+	return true;
+}
+
+void WinPortPanel::OnMacDragOutEnded(wxMouseEvent &up, size_t count, unsigned long operation)
+{
 	_mac_dragging_out = false;
-	fprintf(stderr, "MacTryDragOut: %u file(s), result=%d, own_drop=%d\n",
-		(unsigned)count, (int)result, (int)_mac_own_drop_done);
+	// the drag session ate the button release; like wxDropSource::DoDragDrop,
+	// give the window the left-up of the event that started the drag
+	HandleWindowEvent(up);
+	fprintf(stderr, "MacTryDragOut: %u file(s), operation=%lu, own_drop=%d\n",
+		(unsigned)count, operation, (int)_mac_own_drop_done);
 
 	if (!_mac_own_drop_done) {
-		// Dropped elsewhere or cancelled; the drag session ate the button release:
-		// end far's own drag at the press cell, so it copies nothing.
+		// Dropped elsewhere or cancelled: end far's own drag at the press cell,
+		// so it copies nothing.
 		MacSendMouse(_mac_press_cell, true);
 		_mouse_state&= ~FROM_LEFT_1ST_BUTTON_PRESSED;
 		MacSendMouse(_mac_press_cell, false);
 	}
-	return true;
 }
 
 COORD WinPortPanel::MacCellFromPoint(wxCoord x, wxCoord y)

@@ -33,6 +33,7 @@ if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
         Mac/init.mm
         Mac/displaynotify.mm
         Mac/dockprogress.mm
+        Mac/dragout.mm
     )
 endif()
 
