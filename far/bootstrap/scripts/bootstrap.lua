@@ -4,10 +4,9 @@ local args = {...}
 
 local COPYRIGHTYEARS = "2016-" .. os.date("%Y")
 local FULLVERSION = ("%s.%s.%s %s"):format(MAJOR, MINOR, PATCH, ARCH)
--- far2mac (macOS builds) has its own version: "far2mac X.Y.Z (far2m A.B.C) arch",
--- A.B.C being the far2m release it is based on
+-- far2mac (macOS builds) has its own version: "far2mac X.Y.Z arch"
 if APPVERSION then
-  FULLVERSION = ("far2mac %s (far2m %s.%s.%s) %s"):format(APPVERSION, MAJOR, MINOR, BUILD, ARCH)
+  FULLVERSION = ("far2mac %s %s"):format(APPVERSION, ARCH)
 end
 local FULLVERSIONNOBRACES = FULLVERSION:gsub("[()]", "")
 
