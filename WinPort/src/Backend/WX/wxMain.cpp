@@ -129,6 +129,7 @@ static void DetectHostAbilities()
 #ifdef __APPLE__
 void MacInit();
 #include "Mac/dockprogress.h"
+#include "Mac/dragout.h"
 #endif
 
 extern "C" __attribute__ ((visibility("default"))) bool WinPortMainBackend(WinPortMainBackendArg *a)
@@ -2008,10 +2009,9 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 		return false; // not a press on a file, or far hasn't handled the press yet
 	}
 
-	wxFileDataObject data;
-	size_t count = 0;
-	for (const char *p = list; *p; p+= strlen(p) + 1, ++count) {
-		data.AddFile(wxString::FromUTF8(p));
+	std::vector<std::string> files;
+	for (const char *p = list; *p; p+= strlen(p) + 1) {
+		files.emplace_back(p);
 	}
 	free(list);
 
@@ -2023,11 +2023,15 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 	// and redraws the panel when its drag comes back to the press cell)
 	MacSendMouse(_mac_press_cell, true);
 
-	wxDropSource source(data, this);
-	const wxDragResult result = source.DoDragDrop(wxDrag_AllowMove);
+	const unsigned long result = MacDragFilesOut(this, files);
 	_mac_dragging_out = false;
-	fprintf(stderr, "MacTryDragOut: %u file(s), result=%d, own_drop=%d\n",
-		(unsigned)count, (int)result, (int)_mac_own_drop_done);
+	// the drag session ate the button release; like wxDropSource::DoDragDrop,
+	// give the window the left-up of the event that started the drag
+	wxMouseEvent up(event);
+	up.SetEventType(wxEVT_LEFT_UP);
+	HandleWindowEvent(up);
+	fprintf(stderr, "MacTryDragOut: %u file(s), operation=%lu, own_drop=%d\n",
+		(unsigned)files.size(), result, (int)_mac_own_drop_done);
 
 	if (!_mac_own_drop_done) {
 		// Dropped elsewhere or cancelled; the drag session ate the button release:
