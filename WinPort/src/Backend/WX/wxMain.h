@@ -211,6 +211,7 @@ private:
 	bool _mac_own_drop_done{false};
 	COORD _mac_own_drag_cell{-1, -1};
 	bool MacTryDragOut(wxMouseEvent &event);
+	void OnMacDragOutEnded(wxMouseEvent &up, size_t count, unsigned long operation);
 	COORD MacCellFromPoint(wxCoord x, wxCoord y);
 	void MacSendMouse(COORD cell, bool left_held);
 #endif

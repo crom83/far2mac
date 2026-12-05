@@ -1,25 +1,28 @@
 // macOS: native file drag out of the far2m window (see dragout.h).
 // wxDropSource is not used: it drops NSDragOperationGeneric from the allowed
-// operations and puts all files into one pasteboard item, where the standard
-// file URL type holds only one of them.
+// operations, puts all files into one pasteboard item, where the standard
+// file URL type holds only one of them, and waits for the drop in a nested
+// event loop.
 #include <wx/wx.h>
-#include <wx/evtloop.h>
 #import <AppKit/AppKit.h>
 #include "dragout.h"
 
 // built with or without ARC (-fobjc-arc depends on how the compiler is named)
 #if __has_feature(objc_arc)
-# define FAR2M_RELEASE(x)
 # define FAR2M_AUTORELEASE(x) (x)
 #else
-# define FAR2M_RELEASE(x) [(x) release]
 # define FAR2M_AUTORELEASE(x) [(x) autorelease]
 #endif
 
 @interface Far2mDragOutSource : NSObject <NSDraggingSource>
-@property (nonatomic) BOOL finished;
-@property (nonatomic) NSDragOperation result;
+{
+@public
+	std::function<void(unsigned long)> done;
+}
 @end
+
+// the source lives until its drag ends
+static NSMutableSet *s_active_sources;
 
 @implementation Far2mDragOutSource
 - (NSDragOperation)draggingSession:(NSDraggingSession *)session
@@ -36,20 +39,24 @@
 - (void)draggingSession:(NSDraggingSession *)session
 	endedAtPoint:(NSPoint)screenPoint operation:(NSDragOperation)operation
 {
-	self.result = operation;
-	self.finished = YES;
+	auto cb = std::move(done);
+	done = nullptr;
+	[s_active_sources removeObject:self];
+	if (cb) {
+		cb((unsigned long)operation);
+	}
 }
 @end
 
-unsigned long MacDragFilesOut(wxWindow *win, const std::vector<std::string> &files)
+bool MacDragFilesOut(wxWindow *win, const std::vector<std::string> &files,
+	std::function<void(unsigned long operation)> done)
 {
 	NSView *view = (NSView *)win->GetHandle();
 	NSEvent *event = [NSApp currentEvent];
 	if (!view || !event || files.empty()) {
-		return NSDragOperationNone;
+		return false;
 	}
 
-	Far2mDragOutSource *source = [[Far2mDragOutSource alloc] init];
 	@autoreleasepool {
 		const NSPoint at = [view convertPoint:[event locationInWindow] fromView:nil];
 		NSMutableArray<NSDraggingItem *> *items = [NSMutableArray array];
@@ -70,21 +77,18 @@ unsigned long MacDragFilesOut(wxWindow *win, const std::vector<std::string> &fil
 			[items addObject:item];
 		}
 		if ([items count] == 0) {
-			FAR2M_RELEASE(source);
-			return NSDragOperationNone;
+			return false;
 		}
+
+		Far2mDragOutSource *source = FAR2M_AUTORELEASE([[Far2mDragOutSource alloc] init]);
+		source->done = std::move(done);
+		if (!s_active_sources) {
+			s_active_sources = [[NSMutableSet alloc] init];
+		}
+		[s_active_sources addObject:source];
 		NSDraggingSession *session = [view beginDraggingSessionWithItems:items event:event source:source];
 		session.animatesToStartingPositionsOnCancelOrFail = YES;
 		session.draggingFormation = NSDraggingFormationDefault;
 	}
-
-	// wait for the end of the drag, as wxDropSource::DoDragDrop does
-	wxEventLoopBase *const loop = wxEventLoopBase::GetActive();
-	while (![source finished] && loop) {
-		loop->Dispatch();
-	}
-
-	const NSDragOperation result = [source result];
-	FAR2M_RELEASE(source);
-	return result;
+	return true;
 }

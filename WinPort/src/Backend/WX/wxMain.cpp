@@ -2023,24 +2023,39 @@ bool WinPortPanel::MacTryDragOut(wxMouseEvent &event)
 	// and redraws the panel when its drag comes back to the press cell)
 	MacSendMouse(_mac_press_cell, true);
 
-	const unsigned long result = MacDragFilesOut(this, files);
+	// the drag goes on in the app's event loop; far's drag ends when it does
+	wxWeakRef<WinPortPanel> self(this);
+	const size_t count = files.size();
+	wxMouseEvent up(event);
+	up.SetEventType(wxEVT_LEFT_UP);
+	const bool started = MacDragFilesOut(this, files, [self, count, up](unsigned long operation) mutable {
+		if (self) {
+			self->OnMacDragOutEnded(up, count, operation);
+		}
+	});
+	if (!started) {
+		wxMouseEvent no_drag(up);
+		OnMacDragOutEnded(no_drag, count, 0);
+	}
+	return true;
+}
+
+void WinPortPanel::OnMacDragOutEnded(wxMouseEvent &up, size_t count, unsigned long operation)
+{
 	_mac_dragging_out = false;
 	// the drag session ate the button release; like wxDropSource::DoDragDrop,
 	// give the window the left-up of the event that started the drag
-	wxMouseEvent up(event);
-	up.SetEventType(wxEVT_LEFT_UP);
 	HandleWindowEvent(up);
 	fprintf(stderr, "MacTryDragOut: %u file(s), operation=%lu, own_drop=%d\n",
-		(unsigned)files.size(), result, (int)_mac_own_drop_done);
+		(unsigned)count, operation, (int)_mac_own_drop_done);
 
 	if (!_mac_own_drop_done) {
-		// Dropped elsewhere or cancelled; the drag session ate the button release:
-		// end far's own drag at the press cell, so it copies nothing.
+		// Dropped elsewhere or cancelled: end far's own drag at the press cell,
+		// so it copies nothing.
 		MacSendMouse(_mac_press_cell, true);
 		_mouse_state&= ~FROM_LEFT_1ST_BUTTON_PRESSED;
 		MacSendMouse(_mac_press_cell, false);
 	}
-	return true;
 }
 
 COORD WinPortPanel::MacCellFromPoint(wxCoord x, wxCoord y)
