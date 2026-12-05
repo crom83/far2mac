@@ -4,6 +4,11 @@ local args = {...}
 
 local COPYRIGHTYEARS = "2016-" .. os.date("%Y")
 local FULLVERSION = ("%s.%s.%s %s"):format(MAJOR, MINOR, PATCH, ARCH)
+-- far2mac (macOS builds) has its own version: "far2mac X.Y.Z (far2m A.B.C) arch",
+-- A.B.C being the far2m release it is based on
+if APPVERSION then
+  FULLVERSION = ("far2mac %s (far2m %s.%s.%s) %s"):format(APPVERSION, MAJOR, MINOR, BUILD, ARCH)
+end
 local FULLVERSIONNOBRACES = FULLVERSION:gsub("[()]", "")
 
 local Interpolate_Table = {
@@ -29,7 +34,7 @@ end
 
 local StrCopyright = [[
 const char *Copyright =
-  "FAR2M, version %s\n"
+  "%s\n"
   "Copyright (C) 1996-2000 Eugene Roshal, "
   "Copyright (C) 2000-2016 Far Group, "
   "Copyright (C) %s Far People";
@@ -39,7 +44,10 @@ local function FarVersion()
   Write(("const VersionInfo FARVERSION_INFO {%d,%d,%d,%d};"):format(MAJOR, MINOR, 0, BUILD))
   Write(("const char *FAR_BUILD = \"%s.%s.%s\";"):format(MAJOR, MINOR, PATCH))
   Write(("const uint64_t FAR_COMMITTIME = %s;"):format(COMMITTIME))
-  Write(StrCopyright:format(FULLVERSION, COPYRIGHTYEARS))
+  Write(StrCopyright:format(APPVERSION and FULLVERSION or "FAR2M, version " .. FULLVERSION, COPYRIGHTYEARS))
+  if APPVERSION then
+    Write(("const char *FAR2MAC_VERSION = \"%s\";"):format(APPVERSION))
+  end
 end
 
 local function FarLang(FileName)
