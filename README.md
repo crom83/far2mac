@@ -16,8 +16,11 @@
 >   Fn+Delete = Delete; Cmd works as Ctrl (Cmd+Fn+↓ = Ctrl+PgDn), except the usual Mac ones:
 >   Cmd+N opens a new window, Cmd+Q quits, Cmd+H hides, Cmd+M minimizes.
 > - **Finder integration**: open folders and files in far2mac from Finder: "Open in far2mac" in the
->   context menu (Services), "Open With" for folders, the Dock icon; drag files from Finder onto a
->   panel (copy or move) and from a panel out to Finder.
+>   context menu (Services), "Open With" for folders, the Dock icon.
+> - **Drag and drop**: drag files from Finder or any app onto a panel (copy or move), and from a
+>   panel out to Finder, Telegram and other apps, as from Finder: several files at once, with
+>   Cmd+Tab or a switch to another Space on the way, a full-screen window too. Between the two
+>   panels a drag works as before and opens far's copy dialog.
 > - **Clipboard with files**: Cmd+C on a panel puts the files on the clipboard as well as their
 >   names, so Finder can paste them; Cmd+V / Cmd+Option+V pastes files copied in Finder into the
 >   panel (copy / move), once turned on in Options > Panel settings.
