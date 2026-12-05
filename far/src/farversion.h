@@ -7,6 +7,9 @@ extern const uint64_t FAR_COMMITTIME;
 extern const VersionInfo FARVERSION_INFO;
 
 extern const char *Copyright;
+#ifdef __APPLE__
+extern const char *FAR2MAC_VERSION; // far2mac's own version, X.Y.Z[+hash]
+#endif
 
 #if defined(__x86_64__)
 #define FAR_PLATFORM "x64"

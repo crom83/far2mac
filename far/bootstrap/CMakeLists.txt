@@ -43,6 +43,9 @@ set(LUACMD
   "-eCOMMITTIME=${GIT_COMMITTIME}"
   "${SCRIPTS}/bootstrap.lua"
 )
+if(APPLE)
+  list(INSERT LUACMD 1 "-eAPPVERSION=[[${FAR2MAC_VERSION_FULL}]]")
+endif()
 
 add_custom_command(OUTPUT "${BOOTSTRAP}/farversion.inc"
     COMMAND ${LUACMD} --farversion > "${BOOTSTRAP}/farversion.inc"

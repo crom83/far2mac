@@ -219,7 +219,11 @@ static FARConfig CFG[]
 	{OST_NONE,   NSecInterface, "FormatNumberSeparators",    &Opt.FormatNumberSeparators, 0},
 	{OST_COMMON, NSecInterface, "CopyShowTotal",             &Opt.CMOpt.CopyShowTotal, true},
 	{OST_COMMON, NSecInterface, "DelShowTotal",              &Opt.DelOpt.DelShowTotal, false},
+#ifdef __APPLE__
+	{OST_COMMON, NSecInterface, "WindowTitle",               &Opt.strWindowTitle, L"%State - far2mac %Ver %Backend %User@%Host"}, // %Platform
+#else
 	{OST_COMMON, NSecInterface, "WindowTitle",               &Opt.strWindowTitle, L"%State - FAR2M %Ver %Backend %User@%Host"}, // %Platform
+#endif
 	{OST_COMMON, NSecInterfaceCompletion, "Exceptions",      &Opt.AutoComplete.Exceptions, L"git*reset*--hard;*://*:*@*"},
 	{OST_COMMON, NSecInterfaceCompletion, "ShowList",        &Opt.AutoComplete.ShowList, true},
 	{OST_COMMON, NSecInterfaceCompletion, "ModalList",       &Opt.AutoComplete.ModalList, false},

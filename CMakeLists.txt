@@ -82,6 +82,37 @@ set(VERSION_PATCH "${VERSION_PATCH}-beta")
 
 set(VERSION "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
 
+# far2mac's own version line, apart from far2m's (packaging/version stays
+# upstream's): packaging/far2mac-version holds X.Y.Z, releases are tagged
+# far2mac-vX.Y.Z; any other commit is X.Y.Z+<hash>, a build after X.Y.Z
+if(APPLE)
+    configure_file(${CMAKE_SOURCE_DIR}/packaging/far2mac-version ${CMAKE_BINARY_DIR}/packaging/far2mac-version COPYONLY)
+    file(READ "${CMAKE_SOURCE_DIR}/packaging/far2mac-version" FAR2MAC_VERSION)
+    string(STRIP "${FAR2MAC_VERSION}" FAR2MAC_VERSION)
+    if(NOT FAR2MAC_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+        message(FATAL_ERROR "${ColorRed}packaging/far2mac-version must hold X.Y.Z${ColorNormal}")
+    endif()
+    set(FAR2MAC_VERSION_FULL "${FAR2MAC_VERSION}")
+    set(FAR2MAC_BUILD_NUMBER "0")
+    if(GIT_FOUND AND IS_DIRECTORY ${CMAKE_SOURCE_DIR}/.git)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" tag --points-at HEAD
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            OUTPUT_VARIABLE FAR2MAC_HEAD_TAGS OUTPUT_STRIP_TRAILING_WHITESPACE)
+        string(REPLACE "\n" ";" FAR2MAC_HEAD_TAGS "${FAR2MAC_HEAD_TAGS}")
+        if(NOT "far2mac-v${FAR2MAC_VERSION}" IN_LIST FAR2MAC_HEAD_TAGS)
+            execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
+                WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+                OUTPUT_VARIABLE FAR2MAC_HASH OUTPUT_STRIP_TRAILING_WHITESPACE)
+            set(FAR2MAC_VERSION_FULL "${FAR2MAC_VERSION}+${FAR2MAC_HASH}")
+        endif()
+        # CFBundleVersion: grows with every commit
+        execute_process(COMMAND "${GIT_EXECUTABLE}" rev-list --count HEAD
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            OUTPUT_VARIABLE FAR2MAC_BUILD_NUMBER OUTPUT_STRIP_TRAILING_WHITESPACE)
+    endif()
+    message(STATUS "far2mac version: ${FAR2MAC_VERSION_FULL} (build ${FAR2MAC_BUILD_NUMBER}), far2m ${VERSION}")
+endif()
+
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)
